@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Order Management</title>
+
+    <style>
+        body{
+            font-family: Arial;
+            padding: 30px;
+            background-color: #f4f6f9;
+        }
+
+        .container{
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+
+        input, select{
+            padding: 6px;
+            margin: 5px 0;
+            width: 200px;
+        }
+
+        button{
+            padding: 6px 12px;
+            margin-top: 5px;
+            cursor: pointer;
+        }
+
+        table{
+            width: 100%;
+            margin-top: 20px;
+            border-collapse: collapse;
+        }
+
+        th, td{
+            padding: 8px;
+            text-align: center;
+            border: 1px solid #ddd;
+        }
+
+        th{
+            background: #007bff;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+
+    <h1>Order Management</h1>
+
+    <h3>Search Customer</h3>
+    <input id="searchCustomer" placeholder="Enter Customer ID">
+    <button id="searchBtn">Search</button>
+
+    <br><br>
+
+    <label>Customer ID :</label>
+    <span id="cusid"></span><br>
+
+    <label>Customer Name :</label>
+    <span id="cusname"></span><br>
+
+    <label>Customer Address :</label>
+    <span id="cusaddress"></span><br>
+
+    <hr>
+
+    <h3>Place Order</h3>
+
+    <label>Select Item :</label>
+    <select id="selectItem">
+        <option value="">-- Select Item --</option>
+    </select>
+    <br>
+
+    <label>Item Name :</label>
+    <span id="itemName"></span><br>
+
+    <label>Available Qty :</label>
+    <span id="availableQty"></span><br>
+
+    <label>Price :</label>
+    <span id="itemPrice"></span><br>
+
+    <br>
+
+    <label>Order Qty :</label>
+    <input id="orderQty" type="number">
+
+    <br>
+
+    <button id="addToCartBtn">Add To Cart</button>
+    <button id="placeOrderBtn">Place Order</button>
+
+    <table>
+        <thead>
+        <tr>
+            <th>Item ID</th>
+            <th>Name</th>
+            <th>Qty</th>
+            <th>Price</th>
+            <th>Total</th>
+        </tr>
+        </thead>
+        <tbody id="cartTable">
+        </tbody>
+    </table>
+
+    <h3>Total: Rs. <span id="grandTotal">0.00</span></h3>
+
+</div>
+
+<script src="../js/jquery-3.7.1min.js"></script>
+<script src="../js/order.js"></script>
+
+</body>
+</html>
