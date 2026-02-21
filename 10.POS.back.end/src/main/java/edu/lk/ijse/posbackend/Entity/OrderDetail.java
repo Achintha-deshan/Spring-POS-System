@@ -18,9 +18,7 @@ public class OrderDetail {
     private int qty;
 
     private double price;
-
-    // Many details belong to one order
     @ManyToOne
-    @JoinColumn(name = "order_id") // foreign key column
+    @JoinColumn(name = "order_id")
     private Order order;
 }

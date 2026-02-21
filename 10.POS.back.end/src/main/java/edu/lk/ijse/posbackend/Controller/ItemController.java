@@ -2,7 +2,11 @@ package edu.lk.ijse.posbackend.Controller;
 
 import edu.lk.ijse.posbackend.Service.ItemService;
 import edu.lk.ijse.posbackend.dto.ItemDTO;
+import edu.lk.ijse.posbackend.util.APIResponse;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -15,30 +19,49 @@ public class ItemController {
     @Autowired
     private ItemService itemService;
 
-    // Save Item
     @PostMapping
-    public void saveItem(@RequestBody ItemDTO itemDTO) {
+    public ResponseEntity<APIResponse<String>> saveItem(
+            @RequestBody @Valid ItemDTO itemDTO) {
+
         itemService.saveItem(itemDTO);
+
+        return new ResponseEntity<>(
+                new APIResponse<>(201, "Item Saved Successfully", null),
+                HttpStatus.CREATED
+        );
     }
 
-    // Get All Items
     @GetMapping
-    public List<ItemDTO> getItems() {
-        return itemService.getItems();
+    public ResponseEntity<APIResponse<List<ItemDTO>>> getItems() {
+
+        return new ResponseEntity<>(
+                new APIResponse<>(200, "Success", itemService.getItems()),
+                HttpStatus.OK
+        );
     }
 
-    // Delete Item
     @DeleteMapping("/{id}")
-    public void deleteItem(@PathVariable String id) {
+    public ResponseEntity<APIResponse<String>> deleteItem(@PathVariable String id) {
+
         itemService.deleteItemById(id);
+
+        return new ResponseEntity<>(
+                new APIResponse<>(200, "Item Deleted Successfully", null),
+                HttpStatus.OK
+        );
     }
 
-    // Update Item
     @PutMapping("/{id}")
-    public void updateItem(@PathVariable String id,
-                           @RequestBody ItemDTO itemDTO) {
+    public ResponseEntity<APIResponse<String>> updateItem(
+            @PathVariable String id,
+            @RequestBody @Valid ItemDTO itemDTO) {
 
         itemDTO.setItemId(id);
         itemService.updateItem(itemDTO);
+
+        return new ResponseEntity<>(
+                new APIResponse<>(200, "Item Updated Successfully", null),
+                HttpStatus.OK
+        );
     }
 }

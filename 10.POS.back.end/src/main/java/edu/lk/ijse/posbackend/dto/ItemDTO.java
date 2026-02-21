@@ -1,11 +1,28 @@
 package edu.lk.ijse.posbackend.dto;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
 public class ItemDTO {
 
+    @NotBlank(message = "Item ID cannot be blank")
+    @Pattern(regexp = "^[A-Za-z0-9]+$", message = "Item ID is invalid")
     private String itemId;
+
+    @NotBlank(message = "Item name cannot be blank")
+    @Pattern(regexp = "^[A-Za-z0-9 ]+$", message = "Item name is incorrect!")
     private String itemName;
+
+    @Positive(message = "Quantity must be positive")
     private int qty;
+
+    @Positive(message = "Buy price must be positive")
     private double buyPrice;
+
+    @Positive(message = "Sell price must be positive")
     private double sellPrice;
 
     public ItemDTO() {

@@ -1,38 +1,81 @@
-console.log("Load Order JS");
-
 const customerApi = "http://localhost:8080/api/v1/customer";
 const itemApi = "http://localhost:8080/api/v1/item";
 const orderApi = "http://localhost:8080/api/v1/order";
 
 let cart = [];
 
-// Load all items
-function loadItems() {
+$(document).ready(function() {
+    loadItems();
+    loadAllOrders();
+});
+
+function loadAllOrders() {
     $.ajax({
-        url: itemApi,
+        url: orderApi,
         method: "GET",
-        success: function(items) {
-            const select = $("#selectItem");
-            select.empty();
-            select.append('<option value="">-- Select Item --</option>');
-            items.forEach(item => {
-                // Store item info in data attributes
-                select.append(`<option value="${item.itemId}" data-name="${item.itemName}" data-price="${item.sellPrice}" data-qty="${item.qty}">
-                    ${item.itemName}
-                </option>`);
+        success: function(response) {
+            const orders = response.data;
+            const tbody = $("#orderHistoryTable tbody");
+            tbody.empty();
+
+            if (!orders || orders.length === 0) {
+                tbody.append(`<tr><td colspan="5">No orders found</td></tr>`);
+                return;
+            }
+
+            orders.forEach(order => {
+                const itemsList = order.orderDetails && order.orderDetails.length > 0
+                    ? order.orderDetails.map(i => i.itemId).join(", ")
+                    : "N/A";
+
+                const totalQty = order.orderDetails && order.orderDetails.length > 0
+                    ? order.orderDetails.reduce((sum, i) => sum + i.qty, 0)
+                    : 0;
+
+                tbody.append(`
+                    <tr>
+                        <td>${order.orderId}</td>
+                        <td>${order.customerId}</td>
+                        <td>${itemsList}</td>
+                        <td>${totalQty}</td>
+                        <td>${order.total.toFixed(2)}</td>
+                    </tr>
+                `);
             });
-            // Clear auto-fill fields
-            $("#itemName").text("");
-            $("#availableQty").text("");
-            $("#itemPrice").text("");
         },
-        error: function(err) {
-            console.error("Error loading items:", err);
+        error: function(xhr) {
+            console.error("Error loading all orders:", xhr);
         }
     });
 }
 
-// Auto-fill item details when selection changes
+function loadItems() {
+    $.ajax({
+        url: itemApi,
+        method: "GET",
+        success: function(response) {
+            const items = response.data;
+            const select = $("#selectItem");
+            select.empty();
+            select.append('<option value="">-- Select Item --</option>');
+
+            items.forEach(item => {
+                select.append(`
+                    <option value="${item.itemId}" 
+                        data-name="${item.itemName}" 
+                        data-price="${item.sellPrice}" 
+                        data-qty="${item.qty}">
+                        ${item.itemName}
+                    </option>
+                `);
+            });
+        },
+        error: function(xhr) {
+            console.error("Error loading items:", xhr);
+        }
+    });
+}
+
 $("#selectItem").change(function() {
     const selected = $("#selectItem option:selected");
     if (!selected.val()) {
@@ -46,38 +89,56 @@ $("#selectItem").change(function() {
     $("#itemPrice").text(selected.data("price"));
 });
 
-// Select customer by ID
 $("#searchBtn").click(function() {
     const id = $("#searchCustomer").val();
-    if (!id) return alert("Enter Customer ID!");
+    if (!id) {
+        alert("Enter Customer ID!");
+        return;
+    }
 
     $.ajax({
         url: `${customerApi}/${id}`,
         method: "GET",
-        success: function(cust) {
+        success: function(response) {
+            const cust = response.data;
             $("#cusid").text(cust.id);
             $("#cusname").text(cust.name);
             $("#cusaddress").text(cust.address);
         },
-        error: function(err) {
+        error: function(xhr) {
             alert("Customer not found!");
+            $("#cusid").text("");
+            $("#cusname").text("");
+            $("#cusaddress").text("");
         }
     });
 });
 
-// Add item to cart
 $("#addToCartBtn").click(function() {
     const selected = $("#selectItem option:selected");
     const qty = parseInt($("#orderQty").val());
 
-    if (!selected.val()) return alert("Select an item!");
-    if (!qty || qty <= 0) return alert("Enter valid quantity!");
+    if (!selected.val()) {
+        alert("Select an item!");
+        return;
+    }
+    if (!qty || qty <= 0) {
+        alert("Enter valid quantity!");
+        return;
+    }
 
     const availableQty = parseInt(selected.data("qty"));
-    if (qty > availableQty) return alert("Qty exceeds stock!");
+    if (qty > availableQty) {
+        alert("Qty exceeds stock!");
+        return;
+    }
 
     const existing = cart.find(i => i.id === selected.val());
     if (existing) {
+        if((existing.qty + qty) > availableQty) {
+            alert("Total cart qty exceeds stock!");
+            return;
+        }
         existing.qty += qty;
     } else {
         cart.push({
@@ -89,43 +150,51 @@ $("#addToCartBtn").click(function() {
     }
 
     renderCart();
-    $("#orderQty").val("");
-    $("#selectItem").val("");
-    $("#itemName").text("");
-    $("#availableQty").text("");
-    $("#itemPrice").text("");
+    clearItemFields();
 });
 
-// Render cart table
 function renderCart() {
     const tbody = $("#cartTable");
     tbody.empty();
+
     let total = 0;
-    cart.forEach(item => {
+    cart.forEach((item, index) => {
         const rowTotal = item.qty * item.price;
         total += rowTotal;
-        tbody.append(`<tr>
-            <td>${item.id}</td>
-            <td>${item.name}</td>
-            <td>${item.qty}</td>
-            <td>${item.price}</td>
-            <td>${rowTotal}</td>
-        </tr>`);
+
+        tbody.append(`
+            <tr>
+                <td>${item.id}</td>
+                <td>${item.name}</td>
+                <td>${item.qty}</td>
+                <td>${item.price.toFixed(2)}</td>
+                <td>${rowTotal.toFixed(2)}</td>
+            </tr>
+        `);
     });
+
     $("#grandTotal").text(total.toFixed(2));
 }
 
-// Place Order
 $("#placeOrderBtn").click(function() {
     const customerId = $("#cusid").text();
-    if (!customerId) return alert("Select customer!");
-    if (cart.length === 0) return alert("Cart is empty!");
+    if (!customerId) {
+        alert("Please select/search a customer first!");
+        return;
+    }
+    if (cart.length === 0) {
+        alert("Cart is empty!");
+        return;
+    }
 
     const orderDTO = {
-        orderId: "ORD-" + new Date().getTime(),
         customerId: customerId,
-        total: cart.reduce((sum, i) => sum + i.qty * i.price, 0),
-        orderDetails: cart.map(i => ({ itemId: i.id, qty: i.qty, price: i.price }))
+        total: parseFloat($("#grandTotal").text()),
+        orderDetails: cart.map(i => ({
+            itemId: i.id,
+            qty: i.qty,
+            price: i.price
+        }))
     };
 
     $.ajax({
@@ -133,33 +202,36 @@ $("#placeOrderBtn").click(function() {
         method: "POST",
         contentType: "application/json",
         data: JSON.stringify(orderDTO),
-        success: function() {
-            alert("Order completed!");
-
-            // Clear cart & customer info
+        success: function(res) {
+            alert(res.message || "Order Placed Successfully!");
             cart = [];
             renderCart();
-            $("#cusid").text("");
-            $("#cusname").text("");
-            $("#cusaddress").text("");
-
-            // Clear item selection
-            $("#selectItem").val("");
-            $("#itemName").text("");
-            $("#availableQty").text("");
-            $("#itemPrice").text("");
-
-            // Reload items to reflect updated stock
+            resetOrderPage();
             loadItems();
+            loadAllOrders();
         },
-        error: function(err) {
-            alert("Failed to place order!");
-            console.error(err);
+        error: function(xhr) {
+            if (xhr.responseJSON && xhr.responseJSON.message) {
+                alert("Order Failed: " + xhr.responseJSON.message);
+            } else {
+                alert("Failed to place order!");
+            }
         }
     });
 });
 
-// Initial load
-$(document).ready(function() {
-    loadItems();
-});
+function clearItemFields() {
+    $("#orderQty").val("");
+    $("#selectItem").val("");
+    $("#itemName").text("");
+    $("#availableQty").text("");
+    $("#itemPrice").text("");
+}
+
+function resetOrderPage() {
+    $("#cusid").text("");
+    $("#cusname").text("");
+    $("#cusaddress").text("");
+    $("#searchCustomer").val("");
+    clearItemFields();
+}

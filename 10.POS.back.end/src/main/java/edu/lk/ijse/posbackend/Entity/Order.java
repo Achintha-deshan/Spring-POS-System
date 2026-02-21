@@ -11,17 +11,14 @@ import java.util.List;
 public class Order {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "order_id")
-    private String orderId;
+    private Long orderId;
 
     private String customerId;
 
-    @Column(name = "payment_type")
-    private String paymentType;
-
     private double total;
 
-    // One order can have many order details
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<OrderDetail> orderDetails;
 }

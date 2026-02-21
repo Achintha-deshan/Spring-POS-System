@@ -23,41 +23,32 @@ public class OrderServiceimpl implements OrderService {
     private OrderRepo orderRepository;
 
     @Autowired
-    private ItemRepository itemRepository; // now using ItemRepo
-
-    @Autowired
-    private ModelMapper modelMapper;
+    private ItemRepository itemRepository;
 
     @Override
     @Transactional
     public void placeOrder(OrderDTO orderDTO) {
         Order order = new Order();
-        order.setOrderId(orderDTO.getOrderId());
         order.setCustomerId(orderDTO.getCustomerId());
-        order.setPaymentType(orderDTO.getPaymentType());
         order.setTotal(orderDTO.getTotal());
 
-        // Convert DTO to Entity and update item qty
         List<OrderDetail> details = orderDTO.getOrderDetails()
                 .stream()
                 .map(d -> {
-                    // Fetch item from DB
                     Item item = itemRepository.findById(d.getItemId())
                             .orElseThrow(() -> new RuntimeException("Item not found: " + d.getItemId()));
 
                     if (item.getQty() < d.getQty()) {
                         throw new RuntimeException("Not enough stock for item: " + d.getItemId());
                     }
-
-                    // Reduce item qty
                     item.setQty(item.getQty() - d.getQty());
                     itemRepository.save(item);
 
-                    // Create order detail
                     OrderDetail od = new OrderDetail();
                     od.setItemId(d.getItemId());
                     od.setQty(d.getQty());
                     od.setPrice(d.getPrice());
+                    od.setOrder(order);
                     return od;
                 })
                 .collect(Collectors.toList());
@@ -68,11 +59,10 @@ public class OrderServiceimpl implements OrderService {
 
     @Override
     @Transactional
-    public void deleteOrder(String orderId) {
+    public void deleteOrder(Long orderId) {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new RuntimeException("Order not found!"));
 
-        // Restore item qty
         for (OrderDetail detail : order.getOrderDetails()) {
             Item item = itemRepository.findById(detail.getItemId())
                     .orElseThrow(() -> new RuntimeException("Item not found: " + detail.getItemId()));
@@ -80,7 +70,6 @@ public class OrderServiceimpl implements OrderService {
             item.setQty(item.getQty() + detail.getQty());
             itemRepository.save(item);
         }
-
         orderRepository.delete(order);
     }
 
@@ -88,8 +77,8 @@ public class OrderServiceimpl implements OrderService {
     @Transactional
     public void updateOrder(OrderDTO orderDTO) {
         if (orderRepository.existsById(orderDTO.getOrderId())) {
-            deleteOrder(orderDTO.getOrderId()); // restore old qty
-            placeOrder(orderDTO);               // place new order and reduce qty
+            deleteOrder(orderDTO.getOrderId());
+            placeOrder(orderDTO);
         } else {
             throw new RuntimeException("Order not found!");
         }
@@ -103,49 +92,57 @@ public class OrderServiceimpl implements OrderService {
                     OrderDTO dto = new OrderDTO();
                     dto.setOrderId(order.getOrderId());
                     dto.setCustomerId(order.getCustomerId());
-                    dto.setPaymentType(order.getPaymentType());
                     dto.setTotal(order.getTotal());
 
-                    List<OrderDetailDTO> detailDTOs = order.getOrderDetails()
+                    List<OrderDetailDTO> details = order.getOrderDetails()
                             .stream()
-                            .map(d -> {
-                                OrderDetailDTO odto = new OrderDetailDTO();
-                                odto.setItemId(d.getItemId());
-                                odto.setQty(d.getQty());
-                                odto.setPrice(d.getPrice());
-                                return odto;
-                            })
+                            .map(d -> new OrderDetailDTO(d.getItemId(), d.getQty(), d.getPrice()))
                             .collect(Collectors.toList());
 
-                    dto.setOrderDetails(detailDTOs);
+                    dto.setOrderDetails(details);
                     return dto;
                 })
                 .collect(Collectors.toList());
     }
 
     @Override
-    public OrderDTO getOrderById(String orderId) {
+    public OrderDTO getOrderById(Long orderId) {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new RuntimeException("Order not found!"));
 
         OrderDTO dto = new OrderDTO();
         dto.setOrderId(order.getOrderId());
         dto.setCustomerId(order.getCustomerId());
-        dto.setPaymentType(order.getPaymentType());
         dto.setTotal(order.getTotal());
 
-        List<OrderDetailDTO> detailDTOs = order.getOrderDetails()
+        List<OrderDetailDTO> details = order.getOrderDetails()
                 .stream()
-                .map(d -> {
-                    OrderDetailDTO odto = new OrderDetailDTO();
-                    odto.setItemId(d.getItemId());
-                    odto.setQty(d.getQty());
-                    odto.setPrice(d.getPrice());
-                    return odto;
-                })
+                .map(d -> new OrderDetailDTO(d.getItemId(), d.getQty(), d.getPrice()))
                 .collect(Collectors.toList());
 
-        dto.setOrderDetails(detailDTOs);
+        dto.setOrderDetails(details);
         return dto;
+    }
+
+    @Override
+    public List<OrderDTO> getOrdersByCustomer(String customerId) {
+        return orderRepository.findAll()
+                .stream()
+                .filter(order -> order.getCustomerId().equals(customerId))
+                .map(order -> {
+                    OrderDTO dto = new OrderDTO();
+                    dto.setOrderId(order.getOrderId());
+                    dto.setCustomerId(order.getCustomerId());
+                    dto.setTotal(order.getTotal());
+
+                    List<OrderDetailDTO> details = order.getOrderDetails()
+                            .stream()
+                            .map(d -> new OrderDetailDTO(d.getItemId(), d.getQty(), d.getPrice()))
+                            .collect(Collectors.toList());
+
+                    dto.setOrderDetails(details);
+                    return dto;
+                })
+                .toList();
     }
 }
